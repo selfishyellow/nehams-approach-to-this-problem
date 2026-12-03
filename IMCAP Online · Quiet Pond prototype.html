@@ -415,6 +415,40 @@ dialog .frame{padding:20px 22px}
 .dlg-h canvas{width:44px;height:44px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
+/* section roadmap rail + jump dock */
+.rail{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:60;display:none;flex-direction:column;padding:6px 0}
+.rail::before{content:"";position:absolute;top:14px;bottom:14px;right:7px;width:2px;background:repeating-linear-gradient(var(--ink) 0 4px,transparent 4px 8px);opacity:.3}
+.rail a{display:flex;flex-direction:row-reverse;align-items:center;gap:8px;height:26px;text-decoration:none;position:relative}
+.rail a i{width:12px;height:12px;margin-right:2px;background:var(--paper);border:2px solid var(--ink);flex:none;transition:transform .15s}
+.rail a:hover i{transform:scale(1.25)}
+.rail a.on i{background:var(--coral);border-color:var(--coral-2);transform:scale(1.35)}
+.rail a span{font:400 10px/1 var(--pixel);color:var(--ink);background:var(--paper);padding:5px 7px;border:2px solid var(--line);box-shadow:0 3px 0 var(--shadow);opacity:0;transform:translateX(6px);transition:.15s;pointer-events:none;white-space:nowrap}
+.rail a:hover span,.rail a:focus-visible span{opacity:1;transform:none}
+@media (min-width:1360px){.rail{display:flex}}
+.dock{position:fixed;right:16px;bottom:16px;z-index:70;display:flex;align-items:center;gap:6px;padding:6px;background:var(--paper);border:2px solid var(--line);box-shadow:0 4px 0 var(--shadow)}
+.dk{font:700 12px/1 var(--mono);color:var(--ink);background:var(--white);border:1px solid var(--soft);height:36px;min-width:36px;border-radius:999px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px}
+.dk:hover:not(:disabled){border-color:var(--ink)}
+.dk:disabled{opacity:.35;cursor:default}
+.dk.menu canvas{width:18px;height:18px;image-rendering:pixelated}
+.dk.menu span{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+.dk.menu small{font:400 9px/1 var(--pixel);color:var(--muted)}
+.dksheet{position:absolute;right:0;bottom:calc(100% + 12px);width:min(300px,calc(100vw - 32px));max-height:min(70vh,560px);overflow:auto}
+.dksheet[hidden]{display:none}
+.dksheet b{display:block;font:400 10px var(--pixel);color:var(--muted);margin:2px 0 8px}
+.dkgrid{display:grid;gap:2px}
+.dkgrid a{display:flex;align-items:center;gap:10px;padding:8px 10px;text-decoration:none;color:var(--ink);font-size:13.5px;border-radius:8px}
+.dkgrid a:hover{background:var(--soft)}
+.dkgrid a.on{background:var(--ink);color:var(--paper)}
+html[data-time=night] .dkgrid a.on{color:#1d3240}
+.dkgrid canvas{width:18px;height:18px;image-rendering:pixelated;flex:none}
+.stopnav{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.stopnav button{font:400 11px/1 var(--pixel);width:30px;height:30px;border:2px solid var(--line);background:var(--white);color:var(--ink);cursor:pointer}
+.stopnav button.done{background:var(--leaf-l)}
+.stopnav button[aria-pressed=true]{background:var(--coral);border-color:var(--coral-2);color:#fff}
+.stepper{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+.stepper .btn:disabled{opacity:.4;cursor:default}
+@media (max-width:520px){.dock{left:50%;right:auto;transform:translateX(-50%);bottom:12px;width:max-content;max-width:calc(100vw - 24px)}.dk.menu span{max-width:130px}.dksheet{right:auto;left:50%;transform:translateX(-50%)}.toasts{bottom:76px}}
+
 </style>
 </head>
 <body>
@@ -753,6 +787,13 @@ dialog .frame{padding:20px 22px}
  </div>
 </footer>
 
+<nav class="rail" id="rail" aria-label="Page roadmap"></nav>
+<div class="dock" id="dock">
+ <button type="button" class="dk" id="dkPrev" aria-label="Previous section">▲</button>
+ <button type="button" class="dk menu" id="dkMenu" aria-expanded="false" aria-controls="dkSheet"><canvas data-icon="map" width="10" height="10"></canvas><span id="dkName">Home</span><small id="dkPos">1/13</small></button>
+ <button type="button" class="dk" id="dkNext" aria-label="Next section">▼</button>
+ <div class="dksheet frame w" id="dkSheet" hidden><b>Jump to any section</b><div class="dkgrid" id="dkGrid"></div></div>
+</div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <dialog id="dlg" aria-labelledby="dlgH"><div class="frame w">
  <div class="dlg-h"><canvas data-icon="scroll" width="10" height="10"></canvas><div><p class="kicker" style="margin:0 0 6px">You caught it</p><h3 id="dlgH">Today's question</h3></div></div>
@@ -1424,11 +1465,13 @@ function buildMap(){const box=$('#mapBox'),tall=box.getBoundingClientRect().widt
 function buildMapNodesOnly(){$$('#mapBox .node').forEach(n=>n.remove());const box=$('#mapBox'),tall=box.getBoundingClientRect().width<700,P=POS[tall?'tall':'wide'];
  STOPS.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='node'+(s.id===msel?' sel':'');b.style.left=P[s.id][0]+'%';b.style.top=P[s.id][1]+'%';b.appendChild(signLayer(mstat[s.id],s.id===msel).canvas());b.insertAdjacentHTML('beforeend',`<span>${s.n}</span><em>${esc(s.t)}</em>`);b.setAttribute('aria-label',`Stop ${s.n}: ${s.t}${mstat[s.id]?', '+mstat[s.id]:''}`);b.onclick=()=>{msel=s.id;buildMapNodesOnly()};box.appendChild(b)});drawPanel()}
 function drawPanel(){const s=STOPS.find(x=>x.id===msel),done=STOPS.filter(x=>mstat[x.id]==='done').length,st=mstat[s.id];
- $('#mpanel').innerHTML=`<div class="spread"><span class="tag">${esc(s.r.toUpperCase())}</span><span class="small">${done} of ${STOPS.length} done</span></div><div class="meter" style="margin:10px 0 4px"><i style="width:${done/STOPS.length*100}%"></i></div>
+ const si=STOPS.indexOf(s);$('#mpanel').innerHTML=`<div class="stopnav" role="group" aria-label="Jump to a stop">${STOPS.map(x=>`<button type="button" data-id="${x.id}" aria-pressed="${x.id===msel}" class="${mstat[x.id]==='done'?'done':''}" title="${esc(x.t)}">${x.n}</button>`).join('')}</div><div class="spread"><span class="tag">${esc(s.r.toUpperCase())}</span><span class="small">${done} of ${STOPS.length} done</span></div><div class="meter" style="margin:10px 0 4px"><i style="width:${done/STOPS.length*100}%"></i></div>
  <h3>${s.n==='★'?'Side quest':'Week '+s.n}: ${esc(s.t)}</h3><p class="small" style="margin:0"><b>Why now:</b> ${esc(s.why)}</p>
  <ul>${s.links.map(([n,u,d])=>`<li><a href="${u}"${u[0]==='#'?'':' target="_blank" rel="noopener"'}>${esc(n)}</a> <span class="small">· ${esc(d)}</span></li>`).join('')}</ul>
  <div class="status" role="group" aria-label="Your status">${[['learning','Learning'],['done','Done'],['skip','Skip']].map(([k,l])=>`<button type="button" data-s="${k}" aria-pressed="${st===k}">${l}</button>`).join('')}</div>
- <p class="small" style="margin:10px 0 0">${st==='done'?'Done. Pick the next stop on the map.':'Mark it done to earn 10 XP.'}</p>`;
+ <p class="small" style="margin:10px 0 0">${st==='done'?'Done. Pick the next stop on the map.':'Mark it done to earn 10 XP.'}</p><div class="stepper"><button type="button" class="btn ghost xs" data-step="-1"${si===0?' disabled':''}>◀ Previous stop</button><button type="button" class="btn ghost xs" data-step="1"${si===STOPS.length-1?' disabled':''}>Next stop ▶</button></div>`;
+ $('#mpanel .stopnav').onclick=e=>{const b=e.target.closest('button');if(b){msel=b.dataset.id;buildMapNodesOnly()}};
+ $('#mpanel .stepper').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const n=STOPS[si+(+b.dataset.step)];if(n){msel=n.id;buildMapNodesOnly()}};
  $('#mpanel .status').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.s;mstat[s.id]=mstat[s.id]===k?undefined:k;if(!mstat[s.id])delete mstat[s.id];store.set('map',mstat);
   if(mstat[s.id]==='done'){gain(10,'Map stop: '+s.t,'map-'+s.id,'map');const reg=STOPS.filter(x=>x.r===s.r);if(reg.every(x=>mstat[x.id]==='done'))setTimeout(()=>toast(`<b>REGION CLEARED</b> ${esc(s.r)}`,'star'),600);const nx=STOPS.find(x=>!mstat[x.id]);if(nx)setTimeout(()=>{msel=nx.id;buildMapNodesOnly()},700)}
   buildMapNodesOnly()}}
@@ -1591,6 +1634,29 @@ $('#tagSw').onchange=e=>{document.body.classList.toggle('no-tags',!e.target.chec
 /* ---------- theme toggle redraws every pixel scene ---------- */
 $('#themeBtn').onclick=()=>{theme=document.documentElement.dataset.time==='night'?'day':'night';store.set('theme',theme);applyTheme(theme);Hero.build();buildMap();Desk.redraw()};
 $('#resetAll').onclick=()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('imcap.')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
+
+/* =========================================================
+   SECTION ROADMAP: right-side rail + jump dock
+   ========================================================= */
+const SECS=[['top','Home','bunnyHead'],['level','Find your level','star'],['daily','Daily question','fish'],['code','Code along','code'],['play','Binary search game','chart'],['map','8-week roadmap','map'],['projects','Project courses','sprout'],['flash','Flashcards and tutor','brain'],['focus','Focus room','moon'],['community','Speaking rooms','talk'],['pricing','Pricing','note'],['ideas','Ideas we borrowed','scroll'],['faq','Questions','lock']];
+let secI=0;
+$('#rail').innerHTML=SECS.map(([id,n],i)=>`<a href="#${id}" data-i="${i}" aria-label="${esc(n)}"><i></i><span>${esc(n)}</span></a>`).join('');
+$('#dkGrid').innerHTML=SECS.map(([id,n,ic],i)=>`<a href="#${id}" data-i="${i}"><canvas data-icon="${ic}" width="10" height="10"></canvas><span>${i+1}. ${esc(n)}</span></a>`).join('');
+paintIcons($('#dkGrid'));
+function closeSheet(){$('#dkSheet').hidden=true;$('#dkMenu').setAttribute('aria-expanded','false')}
+function setSec(i){secI=i;$('#dkName').textContent=SECS[i][1];$('#dkPos').textContent=`${i+1}/${SECS.length}`;
+ $$('#rail a,#dkGrid a').forEach(a=>{const on=+a.dataset.i===i;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
+ $('#dkPrev').disabled=i===0;$('#dkNext').disabled=i===SECS.length-1}
+function goSec(i){i=Math.max(0,Math.min(SECS.length-1,i));const el=document.getElementById(SECS[i][0]);if(el)el.scrollIntoView();setSec(i);closeSheet()}
+$('#dkPrev').onclick=()=>goSec(secI-1);$('#dkNext').onclick=()=>goSec(secI+1);
+$('#dkMenu').onclick=e=>{e.stopPropagation();const s=$('#dkSheet'),open=s.hidden;s.hidden=!open;$('#dkMenu').setAttribute('aria-expanded',String(open));if(open){const on=$('#dkGrid a.on');if(on)on.focus()}};
+$('#dkGrid').onclick=e=>{if(e.target.closest('a'))closeSheet()};
+document.addEventListener('click',e=>{if(!e.target.closest('#dock'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dkSheet').hidden){closeSheet();$('#dkMenu').focus()}});
+const sio=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){const i=SECS.findIndex(s=>s[0]===e.target.id);if(i>-1)setSec(i)}})},{rootMargin:'-45% 0px -50% 0px'});
+SECS.forEach(([id])=>{const el=document.getElementById(id);if(el)sio.observe(el)});
+setSec(0);
+
 })();
 
 </script>
